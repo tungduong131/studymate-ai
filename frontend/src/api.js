@@ -1,7 +1,7 @@
 import axios from 'axios'
 
-// Đã cập nhật link Backend chạy trên Render
 const API = axios.create({ 
+  // Nhớ kiểm tra kỹ đường link này đúng với link Backend Render của bạn
   baseURL: 'https://studymate-ai-i9p9.onrender.com/api' 
 })
 
@@ -14,10 +14,8 @@ API.interceptors.request.use((config) => {
 API.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
-      localStorage.removeItem('token')
-      window.location.href = '/login'
-    }
+    // Đã xóa hoàn toàn lệnh window.location.href = '/login' ở đây
+    // để không bị tự động load lại trang khi nhập sai mật khẩu
     return Promise.reject(err)
   }
 )
