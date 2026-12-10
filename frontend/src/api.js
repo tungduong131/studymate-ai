@@ -1,6 +1,9 @@
 import axios from 'axios'
 
-const API = axios.create({ baseURL: 'http://localhost:8000/api' })
+// Đã cập nhật link Backend chạy trên Render
+const API = axios.create({ 
+  baseURL: 'https://studymate-ai-i9p9.onrender.com/api' 
+})
 
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
