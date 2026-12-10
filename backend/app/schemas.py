@@ -67,6 +67,7 @@ class ProgressOut(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     history: List[dict] = []
+    image_base64: Optional[str] = None # <-- Thêm trường này
 
 class PostCreate(BaseModel):
     content: str
