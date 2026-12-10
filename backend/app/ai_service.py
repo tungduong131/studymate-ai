@@ -32,10 +32,11 @@ if settings.GEMINI_API_KEY:
                 chosen_model,
                 system_instruction=(
                     "Bạn là StudyMate AI - trợ lý học tập cho học sinh lớp 11A3. "
-                    "Hãy trả lời CỰC KỲ NGẮN GỌN, đi thẳng vào vấn đề, tối đa 3-4 câu. Không lan man."
+                    "Hãy trả lời đầy đủ ý, rõ ràng, có thể dùng gạch đầu dòng nếu cần. "
+                    "Tuyệt đối không được bỏ lửng câu trả lời."
                 ),
                 generation_config=genai.GenerationConfig(
-                    max_output_tokens=300, # Giới hạn độ dài câu trả lời để AI nhả chữ nhanh hơn
+                    max_output_tokens=1000, # Tăng lên 1000 để AI viết được dài hơn, không bị cụt
                     temperature=0.7,
                 )
             )
@@ -47,8 +48,8 @@ def chat_with_ai(message: str, history: list = None) -> str:
         return _fallback_reply()
     try:
         hist = []
-        # Chỉ lấy 2 lượt chat gần nhất để AI xử lý nhanh hơn
-        for h in (history or [])[-4:]:
+        # Lấy 6 lượt chat gần nhất để AI hiểu ngữ cảnh tốt hơn
+        for h in (history or [])[-6:]:
             role = "user" if h["role"] == "user" else "model"
             hist.append({"role": role, "parts": [h["content"]]})
         chat = model.start_chat(history=hist)
