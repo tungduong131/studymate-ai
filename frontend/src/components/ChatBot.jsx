@@ -1,47 +1,124 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import API from '../api'
+import { Send, Bot, User, Sparkles } from 'lucide-react'
+import { motion } from 'framer-motion'
 
 export default function ChatBot() {
   const [messages, setMessages] = useState([
-    { role: 'assistant', content: 'Xin chào! Mình là StudyMate AI. Bạn cần hỏi gì? 📚' }
+    { role: 'assistant', content: 'Xin chào! Mình là StudyMate AI. Bạn cần hỏi gì về bài học hôm nay không? 📚' }
   ])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const messagesEndRef = useRef(null)
+
+  // Tự động cuộn xuống tin nhắn mới nhất
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+  useEffect(() => { scrollToBottom() }, [messages, loading])
 
   const send = async () => {
-    if (!input.trim()) return
+    if (!input.trim() || loading) return
     const userMsg = { role: 'user', content: input }
     const newMsgs = [...messages, userMsg]
-    setMessages(newMsgs); setInput(''); setLoading(true)
+    
+    setMessages(newMsgs)
+    setInput('')
+    setLoading(true)
+    
     try {
       const { data } = await API.post('/chat/', {
-        message: input,
+        message: userMsg.content,
         history: messages.slice(-6).map(m => ({ role: m.role, content: m.content }))
       })
       setMessages([...newMsgs, { role: 'assistant', content: data.reply }])
     } catch {
-      setMessages([...newMsgs, { role: 'assistant', content: '⚠️ Lỗi kết nối AI.' }])
-    } finally { setLoading(false) }
+      setMessages([...newMsgs, { role: 'assistant', content: '⚠️ Lỗi kết nối AI, thử lại sau nhé.' }])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') send()
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-lg p-4 h-[75vh] flex flex-col">
-      <h2 className="text-lg font-bold text-indigo-700 mb-3">🤖 Trợ lý học tập thông minh</h2>
-      <div className="flex-1 overflow-y-auto space-y-3 pr-2">
+    <div className="bg-white/[0.02] backdrop-blur-2xl border border-white/[0.05] rounded-3xl shadow-2xl h-[78vh] flex flex-col overflow-hidden">
+      
+      {/* Header */}
+      <div className="p-4 border-b border-white/[0.05] flex items-center gap-3 bg-white/[0.01]">
+        <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
+          <Bot className="w-6 h-6 text-indigo-400" />
+        </div>
+        <div>
+          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+            Trợ lý học tập <Sparkles className="w-4 h-4 text-yellow-400" />
+          </h2>
+          <p className="text-xs text-green-400 font-medium flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> Đang trực tuyến
+          </p>
+        </div>
+      </div>
+
+      {/* Khung chứa tin nhắn */}
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {messages.map((m, i) => (
-          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[80%] px-4 py-2 rounded-2xl whitespace-pre-wrap ${m.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-800'}`}>
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            key={i} 
+            className={`flex gap-4 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
+          >
+            {/* Avatar */}
+            <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 shadow-lg ${m.role === 'user' ? 'bg-indigo-600' : 'bg-slate-800 border border-white/10'}`}>
+              {m.role === 'user' ? <User className="w-5 h-5 text-white" /> : <Bot className="w-5 h-5 text-indigo-400" />}
+            </div>
+            
+            {/* Bong bóng chat */}
+            <div className={`max-w-[75%] px-5 py-3.5 rounded-2xl text-[15px] leading-relaxed whitespace-pre-wrap shadow-md ${
+              m.role === 'user' 
+                ? 'bg-gradient-to-br from-indigo-600 to-indigo-500 text-white rounded-tr-sm' 
+                : 'bg-white/[0.05] border border-white/[0.05] text-gray-200 rounded-tl-sm'
+            }`}>
               {m.content}
             </div>
-          </div>
+          </motion.div>
         ))}
-        {loading && <p className="text-gray-400 text-sm">AI đang trả lời...</p>}
+        
+        {loading && (
+          <div className="flex gap-4">
+            <div className="w-9 h-9 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center flex-shrink-0">
+              <Bot className="w-5 h-5 text-indigo-400" />
+            </div>
+            <div className="bg-white/[0.05] border border-white/[0.05] px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-1.5">
+              <span className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce"></span>
+              <span className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></span>
+              <span className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></span>
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
       </div>
-      <div className="flex gap-2 mt-3">
-        <input className="flex-1 border rounded-lg p-3" placeholder="Hỏi AI..."
-          value={input} onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && send()} />
-        <button onClick={send} className="bg-indigo-600 text-white px-6 rounded-lg font-semibold hover:bg-indigo-700">Gửi</button>
+
+      {/* Khung nhập tin nhắn */}
+      <div className="p-4 border-t border-white/[0.05] bg-white/[0.01]">
+        <div className="relative flex items-center max-w-4xl mx-auto">
+          <input 
+            className="w-full bg-white/[0.03] border border-white/[0.08] text-white placeholder-gray-500 rounded-2xl py-4 pl-5 pr-14 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+            placeholder="Hỏi AI bất kỳ điều gì..."
+            value={input} 
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+          <button 
+            onClick={send} 
+            disabled={loading || !input.trim()}
+            className="absolute right-2 p-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl transition-all disabled:opacity-50 disabled:hover:bg-indigo-600 shadow-lg"
+          >
+            <Send className="w-5 h-5" />
+          </button>
+        </div>
       </div>
     </div>
   )
