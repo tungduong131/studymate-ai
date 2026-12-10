@@ -18,9 +18,14 @@
   },
   "dependencies": {
     "axios": "^1.22.0",
+    "framer-motion": "^15.0.2",
+    "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hot-toast": "^2.6.1",
     "react-router-dom": "^7.18.7",
-    "recharts": "^3.11.3"
+    "react-tsparticles": "^2.12.2",
+    "recharts": "^3.11.3",
+    "tsparticles-slim": "^2.12.0"
   }
 }
