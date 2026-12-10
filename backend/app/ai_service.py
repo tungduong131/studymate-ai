@@ -5,46 +5,50 @@ from app.config import get_settings
 settings = get_settings()
 model = None
 
-# Tự động tìm model phù hợp nhất
 if settings.GEMINI_API_KEY:
     genai.configure(api_key=settings.GEMINI_API_KEY)
     try:
-        # 1. Lấy danh sách tất cả các model khả dụng
+        # Lấy danh sách model
         all_models = [m.name for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
-        
-        # 2. Lọc bỏ các model TTS (Text-to-Speech) và các model không hỗ trợ chat
         available_models = [m for m in all_models if 'tts' not in m.lower()]
         
-        # 3. Ưu tiên chọn các model chat xịn nhất có sẵn
+        # ÉP CHỈ DÙNG CÁC MODEL FLASH (Siêu nhanh, phản hồi tức thì)
         chosen_model = None
-        for preferred in ['models/gemini-1.5-flash-latest', 'models/gemini-1.5-flash', 'models/gemini-2.0-flash', 'models/gemini-1.5-pro', 'models/gemini-pro']:
+        for preferred in ['models/gemini-1.5-flash', 'models/gemini-1.5-flash-latest', 'models/gemini-1.5-flash-001']:
             if preferred in available_models:
                 chosen_model = preferred
                 break
         
-        # 4. Nếu không có model nào trong danh sách ưu tiên, lấy model chat đầu tiên tìm thấy
-        if not chosen_model and available_models:
-            chosen_model = available_models[0]
+        # Nếu vẫn không tìm thấy, lấy đại một model có chữ "flash"
+        if not chosen_model:
+            for m in available_models:
+                if 'flash' in m.lower():
+                    chosen_model = m
+                    break
 
         if chosen_model:
-            print(f"✅ Đã kết nối thành công với AI Model: {chosen_model}")
+            print(f"✅ Đã kết nối thành công với AI Model TỐC ĐỘ CAO: {chosen_model}")
             model = genai.GenerativeModel(
                 chosen_model,
                 system_instruction=(
-                    "Bạn là StudyMate AI - trợ lý học tập thông minh cho học sinh THPT Việt Nam lớp 11A3. "
-                    "Giải thích bài học, đưa ví dụ, mẹo ghi nhớ. Trả lời ngắn gọn, thân thiện, tiếng Việt."
+                    "Bạn là StudyMate AI - trợ lý học tập cho học sinh lớp 11A3. "
+                    "Hãy trả lời CỰC KỲ NGẮN GỌN, đi thẳng vào vấn đề, tối đa 3-4 câu. Không lan man."
                 ),
+                generation_config=genai.GenerationConfig(
+                    max_output_tokens=300, # Giới hạn độ dài câu trả lời để AI nhả chữ nhanh hơn
+                    temperature=0.7,
+                )
             )
     except Exception as e:
         print(f"❌ Lỗi khi khởi tạo AI: {e}")
-
 
 def chat_with_ai(message: str, history: list = None) -> str:
     if model is None:
         return _fallback_reply()
     try:
         hist = []
-        for h in (history or [])[-6:]:
+        # Chỉ lấy 2 lượt chat gần nhất để AI xử lý nhanh hơn
+        for h in (history or [])[-4:]:
             role = "user" if h["role"] == "user" else "model"
             hist.append({"role": role, "parts": [h["content"]]})
         chat = model.start_chat(history=hist)
