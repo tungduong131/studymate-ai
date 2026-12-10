@@ -11,6 +11,7 @@ if settings.GEMINI_API_KEY:
         all_models = [m.name for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
         available_models = [m for m in all_models if 'tts' not in m.lower()]
         
+        # Ép chọn model Flash để có tốc độ nhanh nhất
         chosen_model = None
         for preferred in ['models/gemini-1.5-flash', 'models/gemini-1.5-flash-latest', 'models/gemini-1.5-flash-001']:
             if preferred in available_models:
@@ -24,18 +25,18 @@ if settings.GEMINI_API_KEY:
                     break
 
         if chosen_model:
-            print(f"✅ Đã kết nối thành công với AI Model: {chosen_model}")
+            print(f"✅ AI Model đang dùng: {chosen_model}")
             model = genai.GenerativeModel(
                 chosen_model,
                 system_instruction=(
-                    "Bạn là StudyMate AI - một gia sư ảo xuất sắc, thân thiện và chuyên nghiệp dành cho học sinh lớp 11A3. "
-                    "Khi được hỏi, bạn hãy đưa ra câu trả lời ĐẦY ĐỦ, chi tiết và có cấu trúc (sử dụng gạch đầu dòng hoặc các bước nếu cần). "
-                    "Tuyệt đối không được bỏ lửng câu trả lời hay viết dở dang. "
-                    "Nếu học sinh hỏi về kế hoạch, hãy chia nhỏ thành các bước rõ ràng."
+                    "Bạn là StudyMate AI - trợ lý học tập cho học sinh lớp 11A3. "
+                    "QUY TẮC TRẢ LỜI: Hãy trả lời NGẮN GỌN, đi thẳng vào trọng tâm (tối đa 4-5 dòng). "
+                    "Nếu câu hỏi yêu cầu lập kế hoạch hoặc liệt kê, hãy dùng gạch đầu dòng. "
+                    "Tuyệt đối KHÔNG bỏ lửng câu, KHÔNG viết dở dang."
                 ),
                 generation_config=genai.GenerationConfig(
-                    max_output_tokens=2048, # Tăng lên mức tối đa để không bao giờ bị cắt
-                    temperature=0.7,
+                    max_output_tokens=1000, # Đủ dài để trả lời hết ý nhưng không bị cụt
+                    temperature=0.5, # Nhiệt độ thấp giúp AI trả lời dứt khoát, ít lan man
                 )
             )
     except Exception as e:
@@ -46,33 +47,31 @@ def chat_with_ai(message: str, history: list = None) -> str:
         return _fallback_reply()
     try:
         hist = []
-        # Lấy tối đa 10 lượt chat gần nhất để AI hiểu ngữ cảnh
-        for h in (history or [])[-10:]:
+        # Chỉ lấy 4 lượt gần nhất để AI xử lý nhanh, không bị quá tải ngữ cảnh
+        for h in (history or [])[-4:]:
             role = "user" if h["role"] == "user" else "model"
             hist.append({"role": role, "parts": [h["content"]]})
-        chat = model.start_chat(history=hist)
         
-        # Gửi tin nhắn và lấy kết quả
+        chat = model.start_chat(history=hist)
         response = chat.send_message(message)
         
-        # Trả về kết quả, nếu rỗng thì báo lỗi
         if response.text:
             return response.text
         else:
-            return "Mình chưa nghĩ ra câu trả lời cho câu hỏi này. Bạn thử hỏi cách khác xem sao nhé!"
+            return "Mình chưa có câu trả lời cho câu hỏi này."
             
     except Exception as e:
         return f"⚠️ Lỗi AI: {e}. {_fallback_reply()}"
 
 def _fallback_reply() -> str:
-    return ("Mình đang offline. Thử Pomodoro: học 25 phút, nghỉ 5 phút nhé!")
+    return ("Mình đang offline. Bạn thử hỏi lại sau nhé!")
 
 def generate_study_plan(subject: str, goal: str) -> dict:
     if model is None:
         return _fallback_plan(subject, goal)
     prompt = (
         f"Tạo kế hoạch học tập 7 ngày cho môn {subject}, mục tiêu: {goal}. "
-        'Trả về JSON thuần (không kèm văn bản ngoài): {"schedule":[{"day":"Thứ 2","time":"19:00-20:30","task":"..."}],"tips":["...","..."]}'
+        'Trả về JSON thuần: {"schedule":[{"day":"Thứ 2","time":"19:00-20:30","task":"..."}],"tips":["...","..."]}'
     )
     try:
         text = model.generate_content(prompt).text.strip().strip("`").replace("json", "", 1).strip()
