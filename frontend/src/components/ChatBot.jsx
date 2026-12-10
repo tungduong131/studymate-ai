@@ -2,6 +2,9 @@ import { useState, useRef, useEffect } from 'react'
 import API from '../api'
 import { Send, Bot, User, Sparkles, Image as ImageIcon, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import ReactMarkdown from 'react-markdown'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
 
 export default function ChatBot() {
   const [messages, setMessages] = useState([
@@ -104,17 +107,34 @@ export default function ChatBot() {
               {m.role === 'user' ? <User className="w-5 h-5 text-white" /> : <Bot className="w-5 h-5 text-indigo-400" />}
             </div>
             
-            <div className={`max-w-[75%] flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+            <div className={`max-w-[85%] flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
               {m.image && (
                 <img src={m.image} alt="Uploaded" className="max-w-[200px] rounded-xl border border-white/20 shadow-lg" />
               )}
               
-              <div className={`px-5 py-3.5 rounded-2xl text-[15px] leading-relaxed whitespace-pre-wrap shadow-md ${
+              <div className={`px-5 py-3.5 rounded-2xl text-[15px] leading-relaxed shadow-md overflow-x-auto custom-markdown ${
                 m.role === 'user' 
                   ? 'bg-gradient-to-br from-indigo-600 to-indigo-500 text-white rounded-tr-sm' 
                   : 'bg-white/[0.05] border border-white/[0.05] text-gray-200 rounded-tl-sm'
               }`}>
-                {m.content}
+                <ReactMarkdown
+                  remarkPlugins={[remarkMath]}
+                  rehypePlugins={[rehypeKatex]}
+                  components={{
+                    p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
+                    strong: ({node, ...props}) => <strong className="font-semibold text-white" {...props} />,
+                    ul: ({node, ...props}) => <ul className="list-disc list-inside ml-2 space-y-1 my-2" {...props} />,
+                    ol: ({node, ...props}) => <ol className="list-decimal list-inside ml-2 space-y-1 my-2" {...props} />,
+                    span: ({node, className, ...props}) => {
+                      if (className?.includes('katex')) {
+                        return <span className={`${className} text-indigo-200`} {...props} />
+                      }
+                      return <span className={className} {...props} />
+                    }
+                  }}
+                >
+                  {m.content}
+                </ReactMarkdown>
               </div>
             </div>
           </motion.div>
@@ -137,8 +157,6 @@ export default function ChatBot() {
 
       {/* Khung nhập tin nhắn */}
       <div className="p-4 border-t border-white/[0.05] bg-white/[0.01]">
-        
-        {/* Khung xem trước ảnh */}
         <AnimatePresence>
           {imagePreview && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="max-w-4xl mx-auto mb-3 relative inline-block">

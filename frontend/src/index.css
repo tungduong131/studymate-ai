@@ -36,3 +36,15 @@ body {
   -webkit-font-smoothing: antialiased;
   background-color: #f8fafc;
 }
+
+
+.custom-markdown .katex-display {
+  margin: 1em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5em 0;
+}
+.custom-markdown .katex {
+  font-size: 1.1em;
+  color: #e2e8f0; 
+}
