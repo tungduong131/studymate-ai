@@ -11,36 +11,25 @@ model = None
 if settings.GEMINI_API_KEY:
     genai.configure(api_key=settings.GEMINI_API_KEY)
     try:
-        all_models = [m.name for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
-        available_models = [m for m in all_models if 'tts' not in m.lower()]
+        # Ép cứng sử dụng model gemini-1.5-flash (Ổn định, miễn phí 15 req/phút)
+        chosen_model = "gemini-1.5-flash"
         
-        chosen_model = None
-        for preferred in ['models/gemini-1.5-flash', 'models/gemini-1.5-flash-latest', 'models/gemini-1.5-flash-001']:
-            if preferred in available_models:
-                chosen_model = preferred
-                break
-        
-        if not chosen_model:
-            for m in available_models:
-                if 'flash' in m.lower():
-                    chosen_model = m
-                    break
-
-        if chosen_model:
-            print(f"✅ AI Model đang dùng: {chosen_model}")
-            model = genai.GenerativeModel(
-                chosen_model,
-                system_instruction=(
-                    "Bạn là StudyMate AI - gia sư ảo xuất sắc cho học sinh lớp 11A3. "
-                    "Khi nhận được ảnh bài tập, hãy giải chi tiết từng bước một (step-by-step). "
-                    "Trình bày rõ ràng lời giải, công thức và đáp án cuối cùng. "
-                    "TUYỆT ĐỐI KHÔNG được bỏ dở dang bài giải."
-                ),
-                generation_config=genai.GenerationConfig(
-                    max_output_tokens=4096, # Tăng tối đa lên 4096 để giải bài thoải mái
-                    temperature=0.4, # Giảm sáng tạo để AI tập trung vào logic
-                )
+        print(f"✅ AI Model đang dùng: {chosen_model}")
+        model = genai.GenerativeModel(
+            chosen_model,
+            system_instruction=(
+                "Bạn là StudyMate AI - gia sư ảo xuất sắc cho học sinh lớp 11A3. "
+                "Khi nhận được ảnh bài tập hoặc câu hỏi, hãy giải chi tiết từng bước một (step-by-step). "
+                "QUAN TRỌNG: Hãy luôn sử dụng định dạng LaTeX để hiển thị các công thức toán học. "
+                "Ví dụ: phân số dùng \\frac{a}{b}, căn bậc 2 dùng \\sqrt{x}, số mũ dùng x^2. "
+                "Đặt công thức trong cặp dấu $$ ... $$ nếu là khối riêng, hoặc $ ... $ nếu nằm trong dòng. "
+                "TUYỆT ĐỐI KHÔNG được bỏ dở dang bài giải."
+            ),
+            generation_config=genai.GenerationConfig(
+                max_output_tokens=4096, # Tăng tối đa lên 4096 để giải bài thoải mái
+                temperature=0.4, # Giảm sáng tạo để AI tập trung vào logic
             )
+        )
     except Exception as e:
         print(f"❌ Lỗi khi khởi tạo AI: {e}")
 
@@ -72,6 +61,13 @@ def chat_with_ai(message: str, history: list = None, image_base64: str = None) -
         return response.text
             
     except Exception as e:
+        error_str = str(e)
+        # Xử lý lỗi quá tải (429) thân thiện hơn
+        if "429" in error_str:
+            return "⚠️ Hệ thống AI đang quá tải (Bạn đã hỏi quá nhanh). Vui lòng đợi khoảng 10-15 giây rồi thử lại nhé!"
+        elif "quota" in error_str.lower():
+            return "⚠️ Bạn đã sử dụng hết hạn mức hỏi AI miễn phí của ngày hôm nay. Vui lòng quay lại vào ngày mai nhé!"
+        
         return f"⚠️ Lỗi AI: {e}. Bạn hãy thử gửi lại ảnh hoặc chia nhỏ câu hỏi nhé!"
 
 def _fallback_reply() -> str:
@@ -97,3 +93,30 @@ def _fallback_plan(subject: str, goal: str) -> dict:
                       "task": f"Ôn {subject}: {goal[:50]}"} for d in days],
         "tips": ["Pomodoro 25/5", "Sơ đồ tư duy", "Tự kiểm tra cuối tuần"],
     }
+
+# ==========================================
+# CÁC HÀM MỚI CHO TÍNH NĂNG FLASHCARD & TÓM TẮT
+# ==========================================
+
+def generate_flashcards(text: str) -> list:
+    if model is None:
+        return [{"front": "Lỗi", "back": "AI đang offline"}]
+    prompt = (
+        f"Từ đoạn văn sau, hãy tạo ra tối đa 10 câu hỏi trắc nghiệm ngắn hoặc thẻ ghi nhớ (Flashcard) dạng Câu hỏi - Trả lời. "
+        f"Trả về JSON thuần dạng: [{{\"front\": \"Câu hỏi\", \"back\": \"Câu trả lời\"}}]\\n\\nĐoạn văn: {text}"
+    )
+    try:
+        response = model.generate_content(prompt)
+        text_res = response.text.strip().strip("`").replace("json", "", 1).strip()
+        return json.loads(text_res)
+    except Exception:
+        return [{"front": "Không thể tạo Flashcard", "back": "Vui lòng thử lại với đoạn văn ngắn hơn."}]
+
+def summarize_text(text: str) -> str:
+    if model is None:
+        return "AI đang offline."
+    prompt = f"Hãy tóm tắt đoạn văn bản sau đây thành các ý chính ngắn gọn, súc tích (dưới dạng gạch đầu dòng):\\n\\n{text}"
+    try:
+        return model.generate_content(prompt).text
+    except:
+        return "Không thể tóm tắt. Vui lòng thử lại."
