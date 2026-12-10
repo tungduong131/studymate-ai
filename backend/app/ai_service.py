@@ -32,12 +32,13 @@ if settings.GEMINI_API_KEY:
                 chosen_model,
                 system_instruction=(
                     "Bạn là StudyMate AI - gia sư ảo xuất sắc cho học sinh lớp 11A3. "
-                    "Khi nhận được ảnh, hãy đọc kỹ đề bài, giải thích từng bước và đưa ra đáp án cuối cùng. "
-                    "Câu trả lời cần ngắn gọn, súc tích, đi thẳng vào trọng tâm."
+                    "Khi nhận được ảnh bài tập, hãy giải chi tiết từng bước một (step-by-step). "
+                    "Trình bày rõ ràng lời giải, công thức và đáp án cuối cùng. "
+                    "TUYỆT ĐỐI KHÔNG được bỏ dở dang bài giải."
                 ),
                 generation_config=genai.GenerationConfig(
-                    max_output_tokens=1000,
-                    temperature=0.5,
+                    max_output_tokens=4096, # Tăng tối đa lên 4096 để giải bài thoải mái
+                    temperature=0.4, # Giảm sáng tạo để AI tập trung vào logic
                 )
             )
     except Exception as e:
@@ -59,14 +60,19 @@ def chat_with_ai(message: str, history: list = None, image_base64: str = None) -
                 image_base64 = image_base64.split(",")[1]
             image_data = base64.b64decode(image_base64)
             image = Image.open(io.BytesIO(image_data))
-            response = chat.send_message([message, image])
+            # Thêm timeout=120 để AI có thời gian giải bài dài
+            response = chat.send_message([message, image], request_options={"timeout": 120})
         else:
-            response = chat.send_message(message)
+            response = chat.send_message(message, request_options={"timeout": 120})
             
-        return response.text if response.text else "Mình chưa đọc được nội dung này."
+        # Kiểm tra nếu AI trả lời rỗng hoặc lỗi
+        if not response.text:
+            return "Bài giải quá dài hoặc AI bị ngắt kết nối. Bạn hãy thử chụp lại ảnh rõ hơn hoặc chia nhỏ đề bài nhé!"
+            
+        return response.text
             
     except Exception as e:
-        return f"⚠️ Lỗi AI: {e}"
+        return f"⚠️ Lỗi AI: {e}. Bạn hãy thử gửi lại ảnh hoặc chia nhỏ câu hỏi nhé!"
 
 def _fallback_reply() -> str:
     return ("Mình đang offline. Bạn thử hỏi lại sau nhé!")
